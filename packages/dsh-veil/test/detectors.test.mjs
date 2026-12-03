@@ -1,0 +1,109 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  COMMON_TLDS,
+  compileCustomRules,
+  findPii,
+  idCardValid,
+  looksLikeDomain,
+  luhnValid,
+} from "../src/detectors.mjs";
+
+/** @param {string} text */
+function found(text, options) {
+  return findPii(text, options).map((span) => [span.type, span.value]);
+}
+
+test("redacts IPv4 and IPv6", () => {
+  assert.deepEqual(found("服务器 10.1.2.3 与 2001:db8::1"), [
+    ["IPV4", "10.1.2.3"],
+    ["IPV6", "2001:db8::1"],
+  ]);
+  assert.deepEqual(found("listen on 0.0.0.0"), []);
+  assert.deepEqual(found("loopback 127.0.0.1 ::1"), []);
+});
+
+test("redacts domains but not file names or packages", () => {
+  assert.deepEqual(found("访问 https://api.corp.example.com/v1"), [["DOMAIN", "api.corp.example.com"]]);
+  assert.deepEqual(found("打开 README.md、node.js、script.py、package.json"), []);
+  assert.equal(looksLikeDomain("corp.internal", COMMON_TLDS), true);
+  assert.equal(looksLikeDomain("script.py", COMMON_TLDS), false);
+});
+
+test("email wins over the domain inside it", () => {
+  assert.deepEqual(found("邮箱 zhangsan@corp.example.com"), [["EMAIL", "zhangsan@corp.example.com"]]);
+});
+
+test("redacts URL query credentials independently", () => {
+  assert.deepEqual(found("username=zhang.san&password=P@ssw0rd!"), [
+    ["USERNAME", "zhang.san"],
+    ["PASSWORD", "P@ssw0rd!"],
+  ]);
+});
+
+test("redacts phone numbers", () => {
+  assert.deepEqual(found("手机 13800138000，座机 010-12345678"), [
+    ["PHONE", "13800138000"],
+    ["PHONE", "010-12345678"],
+  ]);
+  assert.deepEqual(found("版本 v1.2.3 日期 2026-12-03"), []);
+  assert.deepEqual(found("日志 2026-12-03 18:24:35,078 INFO"), []);
+  assert.deepEqual(found("2026/12/03 18:24 发布"), []);
+  assert.deepEqual(found("2026.12.03 18:24 发布"), []);
+});
+
+test("redacts passwords, secrets, usernames, names and addresses", () => {
+  assert.deepEqual(found('password = "P@ssw0rd!"'), [["PASSWORD", "P@ssw0rd!"]]);
+  assert.deepEqual(found("DB_PASSWORD=abc123"), [["PASSWORD", "abc123"]]);
+  assert.deepEqual(found("DB_USER=app_user"), [["USERNAME", "app_user"]]);
+  assert.deepEqual(found("api_key: sk-live-123456"), [["SECRET", "sk-live-123456"]]);
+  assert.deepEqual(found("username: zhang.san"), [["USERNAME", "zhang.san"]]);
+  assert.deepEqual(found("姓名：张三"), [["PERSON", "张三"]]);
+  assert.deepEqual(found("地址: 北京市朝阳区建国路 1 号"), [["ADDRESS", "北京市朝阳区建国路"]]);
+  assert.deepEqual(found("password: ${DB_PASSWORD}"), []);
+});
+
+test("redacts API keys, JWTs, bearer tokens and URL credentials", () => {
+  assert.deepEqual(found("key sk-1234567890abcdefghij"), [["API_KEY", "sk-1234567890abcdefghij"]]);
+  assert.deepEqual(found("Authorization: Bearer abcdefghijklmnopqrstuvwxyz"), [
+    ["API_KEY", "abcdefghijklmnopqrstuvwxyz"],
+  ]);
+  assert.deepEqual(found("redis://default:s3cret@redis.internal:6379"), [
+    ["CREDENTIAL", "default:s3cret"],
+    ["DOMAIN", "redis.internal"],
+  ]);
+});
+
+test("validates checksums", () => {
+  assert.equal(luhnValid("4111111111111111"), true);
+  assert.equal(luhnValid("4111111111111112"), false);
+  assert.equal(idCardValid("11010519491231002X"), true);
+  assert.equal(idCardValid("110105194912310021"), false);
+});
+
+test("allowlist suppresses exact values and domain suffixes", () => {
+  assert.deepEqual(found("server 10.1.2.3", { allowlist: { ips: ["10.1.2.3"] } }), []);
+  assert.deepEqual(found("api.corp.internal", { allowlist: { domains: ["corp.internal"] } }), []);
+  assert.deepEqual(found("姓名：张三", { allowlist: { names: ["张三"] } }), []);
+});
+
+test("type switches disable one detector", () => {
+  assert.deepEqual(found("服务器 10.1.2.3", { types: { IPV4: false } }), []);
+});
+
+test("custom rules match whole matches and capture groups", () => {
+  const customRules = compileCustomRules([
+    { type: "EMPLOYEE_ID", pattern: "\\bEMP-\\d{6}\\b" },
+    { type: "PATH_USER", pattern: "/home/([^/]+)/", group: 1 },
+    { type: "BROKEN", pattern: "(" },
+  ]);
+  assert.equal(customRules.length, 2, "invalid rules are skipped at compile time");
+  assert.deepEqual(found("工号 EMP-123456", { customRules }), [["EMPLOYEE_ID", "EMP-123456"]]);
+  assert.deepEqual(found("/home/zhangsan/.ssh", { customRules }), [["PATH_USER", "zhangsan"]]);
+  assert.deepEqual(found("nothing", { customRules }), []);
+});
+
+test("custom rules can be disabled per type", () => {
+  const customRules = compileCustomRules([{ type: "EMPLOYEE_ID", pattern: "\\bEMP-\\d{6}\\b" }]);
+  assert.deepEqual(found("EMP-123456", { customRules, types: { EMPLOYEE_ID: false } }), []);
+});

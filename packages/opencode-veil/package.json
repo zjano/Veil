@@ -1,0 +1,36 @@
+{
+  "name": "opencode-veil",
+  "version": "0.1.0",
+  "description": "Veil for OpenCode: redact sensitive data from the outgoing model request (system, messages, tool results) with rules + an optional LLM judge",
+  "type": "module",
+  "license": "MIT",
+  "main": "src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "pii",
+    "redaction",
+    "privacy",
+    "security"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "peerDependencies": {
+    "@opencode/plugin": "*"
+  },
+  "peerDependenciesMeta": {
+    "@opencode/plugin": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

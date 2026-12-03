@@ -1,0 +1,15 @@
+# 依赖与缓存
+node_modules/
+__pycache__/
+*.pyc
+*.tgz
+
+# 本地配置与密钥（绝不提交）
+.veil/
+*.key
+config.local.json
+
+# 构建产物与本地产物
+dist/
+.screenshots/
+*.tar.gz

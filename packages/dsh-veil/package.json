@@ -1,0 +1,58 @@
+{
+  "name": "dsh-veil",
+  "version": "0.1.0",
+  "description": "Veil: redact sensitive data from everything DeepSeek Harness sends to the model (prompt, system prompt, context, tool results), with regex + LLM judging and stable placeholders",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "dsh-bundle",
+    "pii",
+    "redaction",
+    "privacy",
+    "security"
+  ],
+  "main": "src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./detectors": "./src/detectors.mjs",
+    "./pseudonym": "./src/pseudonym.mjs",
+    "./redactor": "./src/redactor.mjs",
+    "./hooks": "./src/hooks.mjs",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "files": [
+    "src/**/*.mjs",
+    "cordis.patch.yml"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "*",
+    "@deepseek-ai/dsh-llm": "*",
+    "@deepseek-ai/schemastery": "*"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-llm": {
+      "optional": true
+    },
+    "@deepseek-ai/schemastery": {
+      "optional": true
+    }
+  }
+}

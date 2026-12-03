@@ -1,0 +1,41 @@
+{
+  "enabled": true,
+  "notify": true,
+  "systemPrompt": true,
+  "toolResults": true,
+  "judge": {
+    "enabled": true,
+    "baseUrl": "http://127.0.0.1:11434/v1",
+    "apiKey": "",
+    "model": "qwen2.5:7b",
+    "timeoutMs": 4000,
+    "retryAfterMs": 60000,
+    "maxCharsPerText": 8000,
+    "maxTextsPerCall": 12,
+    "maxCallsPerStep": 3,
+    "judgeCode": false,
+    "temperature": 0
+  },
+  "allowlist": {
+    "values": ["localhost", "127.0.0.1", "::1", "0.0.0.0"],
+    "domains": [],
+    "ips": [],
+    "names": []
+  },
+  "types": {},
+  "customRules": [
+    {
+      "type": "EMPLOYEE_ID",
+      "pattern": "\\bEMP-\\d{6}\\b"
+    },
+    {
+      "type": "PROJECT_CODE",
+      "pattern": "PRJ-[A-Z0-9]{6}"
+    }
+  ],
+  "restore": {
+    "enabled": true
+  },
+  "extraTlds": [],
+  "keyFile": ""
+}

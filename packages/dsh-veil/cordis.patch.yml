@@ -1,0 +1,8 @@
+# Veil bundle patch: mounts the plugin over an empty profile root.
+# The row id is `veil`, so a profile's own cordis.patch.yml can override its config.
+- insert:
+    - id: veil
+      name: 'dsh-veil'
+      config:
+        enabled: true
+        notify: true
