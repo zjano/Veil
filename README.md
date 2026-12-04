@@ -1,8 +1,8 @@
 # Veil
 
-把发给大模型的消息先过一遍：IP、域名、手机号、邮箱、密码、用户名、姓名、地址、证件号、API Key 等替换成稳定的占位符，再发给模型。
+把发给大模型的消息先过一遍：IP、域名、手机号、邮箱、密码、用户名、姓名、地址、证件号、API Key、钱包地址等替换成稳定的占位符，再发给模型。
 
-包含三个原生插件，共用同一套配置、规则、密钥和临时开关：
+包含三个原生插件，共用同一套配置、规则和密钥；消息开头加 `!!!` 可临时放行：
 
 - **dsh**（DeepSeek Harness）Cordis 插件：`packages/dsh-veil`
 - **Hermes Agent** Python 插件：`packages/hermes-veil`
@@ -14,7 +14,7 @@
 
 每条模型输入走两层：
 
-1. **规则层（本地、零延迟）**：正则 + 校验和，覆盖 IPv4/IPv6、域名、邮箱、手机号、密码/密钥、用户名、姓名、地址、API Key、云厂商 AK/SK（`ak`/`sk`/`accessKeyId`/`SecretKey`、`LTAI…`/`AKID…`）、JWT、Bearer、连接串凭据、银行卡、身份证、IBAN 等。
+1. **规则层（本地、零延迟）**：正则 + 校验和，覆盖 IPv4/IPv6、域名、邮箱、手机号、密码/密钥、用户名、姓名、地址、API Key、云厂商 AK/SK（`ak`/`sk`/`accessKeyId`/`SecretKey`、`LTAI…`/`AKID…`）、JWT、Bearer、连接串凭据、银行卡、身份证、IBAN、钱包地址（EVM/BTC/TRON/XRP/LTC/DOGE/XMR/TON/ADA/XLM/Cosmos/NEAR；Solana 需带 `sol:`/`wallet:` 等标签）等。
 2. **大模型评定（可选、可关）**：把散文段落批量发给一个 OpenAI 兼容模型，找出规则抓不到的自由文本 PII（主要是人名、账号、地址）。代码块默认跳过，避免破坏代码。
 
 模型完全是可选项：`judge.model` 留空（内置默认值）时不会创建评审客户端，也就不会发起任何网络请求，只跑本地规则层；配置了 `judge.model` 后才启用评审；`judge.enabled: false` 可以显式关闭。评审超时、连不上或返回坏 JSON 时自动回退到规则层。规则层单独可覆盖 IP、域名、手机号、邮箱、密码、用户名、证件号等结构化数据；自由文本里的人名、住址需要模型在线。
@@ -42,20 +42,19 @@ Veil/
 │   ├── check.py                 # 不上 Agent，直接试脱敏效果
 │   ├── veilfile.py              # 离线脱敏文本文件
 │   ├── veil_demo.py             # 批量测试并生成 TEST_RESULTS.md
-│   └── veilctl.py               # 运行时开关：on / off / status / toggle
 ├── TEST_RESULTS.md              # 批量测试结果表
 ├── packages/
 │   ├── dsh-veil/                # DeepSeek Harness 插件
-│   │   ├── src/{index,config,detectors,pseudonym,redactor,hooks,bypass}.mjs
+│   │   ├── src/{index,config,detectors,pseudonym,redactor,hooks,turn}.mjs
 │   │   ├── cordis.patch.yml
 │   │   └── test/
 │   ├── hermes-veil/             # Hermes Agent 插件
 │   │   ├── plugin.yaml
 │   │   ├── __init__.py
-│   │   ├── veil_core/{config,detectors,pseudonym,redactor,request,bypass}.py
+│   │   ├── veil_core/{config,detectors,pseudonym,redactor,request,turn}.py
 │   │   └── tests/
 │   └── opencode-veil/           # OpenCode V2 插件
-│       ├── src/{index,opencode,config,detectors,pseudonym,redactor,bypass}.mjs
+│       ├── src/{index,opencode,config,detectors,pseudonym,redactor,turn}.mjs
 │       └── test/
 ```
 
@@ -140,26 +139,19 @@ python scripts/install.py opencode
 
 > 需要 OpenCode 2.x（V2 插件 API，`@opencode/plugin`）。更早的 1.x beta 使用的是另一套 V2 包名，本插件未覆盖。
 
-## 临时开关（原样发送）
+## 临时放行（`!!!` 前缀）
 
-有些情况需要把原始消息直接发给模型（例如排查脱敏误伤）。不需要改配置，也不用重启：
+需要把原始内容直接发给模型时（例如排查脱敏误伤），在**用户消息开头**加 `!!!`：
 
-```powershell
-python scripts/veilctl.py off               # 关闭脱敏，后续请求原样发送
-python scripts/veilctl.py off --minutes 30  # 30 分钟后自动恢复
-python scripts/veilctl.py status
-python scripts/veilctl.py on                # 恢复脱敏
-python scripts/veilctl.py toggle            # 在开/关之间切换
+```text
+!!! 帮我看这段日志里的原始 IP 和密码
 ```
 
-开关实际是 `~/.veil/bypass` 文件，三个插件每次请求都会检查：
-
-- 文件存在且为空：一直关闭，直到 `veilctl.py on`；
-- 文件内容是毫秒时间戳：到期自动恢复；
-- `VEIL_BYPASS=1` 环境变量也可以强制关闭，适合脚本或容器；
-- 优先级高于配置里的 `enabled`。
-
-关闭期间规则层和模型评审都跳过，敏感信息会原样发给 provider。已经脱敏的历史消息里的占位符不会因此还原（占位符是单向的）。
+- 这条消息本身和**本轮工具结果**原样发送；
+- 历史消息和系统提示仍然脱敏；
+- `!!!` 会在发送前剥掉，模型看不到它；
+- 只认用户文本消息，工具结果里出现 `!!!` 不会生效（防止恶意文件/网页借机绕过）；
+- 下一条不带 `!!!` 的消息自动恢复脱敏。
 
 ## 验证
 
@@ -189,11 +181,11 @@ cd packages/opencode-veil; npm test
 
 ## 配置参考
 
-`~/.veil/config.json`（两个插件共享）：
+`~/.veil/config.json`（三个插件共享）：
 
 | 字段 | 默认 | 说明 |
 | --- | --- | --- |
-| `enabled` | `true` | 总开关 |
+| `enabled` | `true` | 安装级总开关；运行时放行请用消息开头 `!!!` |
 | `notify` | `true` | dsh：命中时向会话追加一条“已脱敏 N 项”的用户消息（只含类型和数量） |
 | `systemPrompt` | `true` | dsh：是否改写 system prompt / runtime context |
 | `toolResults` | `true` | dsh：是否改写工具结果 |

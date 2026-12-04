@@ -53,6 +53,33 @@ test("redacts phone numbers", () => {
   assert.deepEqual(found("2026.12.03 18:24 发布"), []);
 });
 
+test("redacts common wallet addresses", () => {
+  const valid = [
+    "0x52908400098527886E0F7030069857D2E4169EE7",
+    "1BoatSLRHtKNngkdXEeobR76b53LETtpyT",
+    "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080",
+    "TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7",
+    "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+    "LdP8Qox1VAhCzLJNqrr74YovaWYyNBUWvL",
+    "DH5yaieqoZN36fDVciNyRueRGvGLR3mr7L",
+    "44AFFq5kSiGBoZ4NMDwYtN18obc8AemS33DBLWs3H7otXft3XjrpDtQGv7SqSsaBYBb98uNbr2VBBEt7f2wfn3RVGQBEP3A",
+    "EQCD39VS5jcptHL8vMjEXrzGaRcCVYto7HUn4bpAOg8xqB2N",
+    "addr1qx2fxv2umyhttkxyxp8x0dlpdt3k6cwng5pxj3jhsydzer3n0d3vllmyqwsx5wktcd8cc3sq835lu7drv2xwl2wywfgse35a3x",
+    "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+    "cosmos1m9l358xunhhwds0568za49mzhvuxx9ux8xafx2",
+    "alice.near",
+  ];
+  for (const address of valid) {
+    assert.deepEqual(found(address), [["WALLET", address]], address);
+  }
+  const solana = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU";
+  assert.deepEqual(found(`sol: ${solana}`), [["WALLET", solana]]);
+  assert.deepEqual(found(solana), []);
+  assert.deepEqual(found("0x" + "a".repeat(64)), []);
+  assert.deepEqual(found("3" + "a".repeat(39)), []);
+  assert.equal(found("550e8400-e29b-41d4-a716-446655440000").some(([type]) => type === "WALLET"), false);
+});
+
 test("redacts cloud AK/SK key names and values", () => {
   const ak = "LTAI5tAbCdEfGhIjKlMn";
   const sk = "Xk9mQ2pR7sT4vW8yZ1bN6cL3dF5gH0jK";

@@ -113,7 +113,6 @@ def install_opencode(args):
     print("  2. OpenCode discovers .opencode/plugins/ and ~/.config/opencode/plugins/ automatically")
     print(f"  3. edit {Path.home() / '.veil' / 'config.json'} to configure the judge model")
     print("  Verify: python scripts/check.py --no-judge \"手机 13800138000\"")
-    print("  Bypass: python scripts/veilctl.py off")
     return 0
 
 

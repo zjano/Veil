@@ -1,6 +1,6 @@
 name: veil
 version: "0.1.0"
-description: 在请求发给模型前脱敏 IP、域名、密码、用户名、姓名、手机号等敏感信息（规则检测 + 大模型评定），使用稳定的键控占位符
+description: 在请求发给模型前脱敏 IP、域名、密码、用户名、姓名、手机号、钱包地址等敏感信息（规则检测 + 大模型评定）；消息开头加 !!! 可临时放行本轮
 provides_hooks:
   - transform_tool_result
   - transform_terminal_output

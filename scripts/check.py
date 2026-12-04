@@ -14,7 +14,6 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "packages" / "hermes-veil"))
 
-from veil_core.bypass import is_bypassed  # noqa: E402
 from veil_core.config import load_config  # noqa: E402
 from veil_core.redactor import Redactor  # noqa: E402
 
@@ -25,10 +24,6 @@ def main():
     parser.add_argument("--config", help="path to config.json")
     parser.add_argument("--no-judge", action="store_true", help="disable the LLM judge")
     args = parser.parse_args()
-
-    if is_bypassed():
-        print(json.dumps({"text": args.text, "findings": [], "bypass": True}, ensure_ascii=False, indent=2))
-        return 0
 
     config = load_config(args.config)
     if args.no_judge:

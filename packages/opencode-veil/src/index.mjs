@@ -1,5 +1,5 @@
 import { Plugin } from "@opencode/plugin";
-import { isBypassed } from "./bypass.mjs";
+import { isTurnBypassed } from "./turn.mjs";
 import { loadConfig } from "./config.mjs";
 import { Redactor } from "./redactor.mjs";
 import { redactSessionEvent, redactToolAfterEvent } from "./opencode.mjs";
@@ -20,12 +20,8 @@ export default Plugin.define({
     if (config.judge?.enabled !== false && !config.judge?.model) {
       console.warn("[veil] judge.model is empty; rule-based redaction only (%s)", config.__configPath);
     }
-    if (isBypassed()) {
-      console.warn("[veil] bypass is active: messages are sent unredacted");
-    }
 
     const sessionHandler = async (event) => {
-      if (isBypassed()) return;
       try {
         const findings = await redactSessionEvent(event, redactor);
         if (findings.length > 0 && config.debug) {
@@ -49,7 +45,7 @@ export default Plugin.define({
 
     try {
       await ctx.tool.hook("execute.after", async (event) => {
-        if (isBypassed()) return;
+        if (isTurnBypassed()) return;
         try {
           const findings = await redactToolAfterEvent(event, redactor);
           if (findings.length > 0 && config.debug) {

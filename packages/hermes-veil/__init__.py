@@ -6,6 +6,9 @@ Registers:
 - ``transform_tool_result`` hook: redacts tool output before it enters context.
 - ``transform_terminal_output`` hook: redacts foreground terminal output.
 
+A user message that starts with ``!!!`` bypasses redaction for that message and
+the tool results of the current turn; everything else stays redacted.
+
 Configuration is shared with the dsh plugin through ``~/.veil/config.json``.
 """
 
@@ -26,15 +29,15 @@ else:
 
 from importlib import import_module  # noqa: E402
 
-_bypass = import_module(f"{_CORE}.bypass")
+_turn = import_module(f"{_CORE}.turn")
 _config = import_module(f"{_CORE}.config")
 _redactor = import_module(f"{_CORE}.redactor")
 _request = import_module(f"{_CORE}.request")
 
-is_bypassed = _bypass.is_bypassed
 load_config = _config.load_config
 Redactor = _redactor.Redactor
 redact_request = _request.redact_request
+strip_turn_marker = _request.strip_turn_marker
 
 logger = logging.getLogger("hermes.plugin.veil")
 
@@ -56,39 +59,48 @@ def register(ctx):
 
     redactor = Redactor(config, logger=logger)
     logger.info(
-        "veil: loaded (config=%s, judge=%s, bypass=%s)",
+        "veil: loaded (config=%s, judge=%s, bypass=!!! turn prefix)",
         config.get("__config_path"),
         "on" if redactor.judge else "off",
-        "on" if is_bypassed() else "off",
     )
 
+    def _turn_key(kwargs):
+        return (kwargs.get("session_id"), kwargs.get("turn_id"), kwargs.get("task_id"))
+
     def on_llm_request(**kwargs):
-        if is_bypassed():
-            return None
         request = kwargs.get("request")
         if request is None:
             return None
+        keys = _turn_key(kwargs)
+        new_request, original, stripped = strip_turn_marker(request)
+        bypassed = original is not None
+        if bypassed:
+            _turn.activate(keys)
+            skip = {original, stripped}
+        else:
+            _turn.clear(keys)
+            skip = None
         try:
-            new_request, findings = redact_request(request, redactor)
+            redacted, findings = redact_request(new_request, redactor, skip_texts=skip)
         except Exception:  # fail open: never break the provider call
             logger.exception("veil: llm_request failed; request left unchanged")
             return None
-        if not findings:
+        if not findings and redacted is request:
             return None
-        logger.debug("veil: request redacted (%s)", _count_types(findings))
-        return {
-            "request": new_request,
-            "source": "veil",
-            "reason": f"redacted {len(findings)} sensitive item(s)",
-        }
+        if findings:
+            logger.debug("veil: request redacted (%s)", _count_types(findings))
+        reason = f"redacted {len(findings)} sensitive item(s)" if findings else "removed !!! bypass marker"
+        return {"request": redacted, "source": "veil", "reason": reason}
 
-    def redact_string(value, label):
-        if is_bypassed():
+    def redact_string(value, label, **kwargs):
+        if _turn.is_active(_turn_key(kwargs)):
             return None
         if not isinstance(value, str) or not value:
             return None
         try:
-            redacted, findings = redactor.redact_text(value)
+            result = redactor.redact_text(value)
+            redacted = result["text"]
+            findings = result["findings"]
         except Exception:
             logger.exception("veil: %s redaction failed; value left unchanged", label)
             return None
@@ -98,14 +110,12 @@ def register(ctx):
         return redacted
 
     def on_tool_result(**kwargs):
-        return redact_string(kwargs.get("result"), "tool result")
+        return redact_string(kwargs.get("result"), "tool result", **kwargs)
 
     def on_terminal_output(**kwargs):
-        return redact_string(kwargs.get("output"), "terminal output")
+        return redact_string(kwargs.get("output"), "terminal output", **kwargs)
 
     def on_llm_output(**kwargs):
-        if is_bypassed():
-            return None
         text = kwargs.get("response_text")
         if not isinstance(text, str) or not text:
             return None

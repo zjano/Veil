@@ -16,7 +16,6 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "packages" / "hermes-veil"))
 
-from veil_core.bypass import is_bypassed  # noqa: E402
 from veil_core.config import load_config  # noqa: E402
 from veil_core.redactor import Redactor  # noqa: E402
 
@@ -45,11 +44,6 @@ def main():
         raise SystemExit(f"[error] not a file: {source}")
 
     text = read_text(source)
-    if is_bypassed():
-        print("[warn] Veil bypass is active; file left unchanged", file=sys.stderr)
-        if args.stdout:
-            sys.stdout.write(text)
-        return 0
 
     config = load_config(args.config)
     if args.no_judge:

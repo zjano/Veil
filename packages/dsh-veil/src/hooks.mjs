@@ -9,6 +9,7 @@
  */
 
 import { rewriteContent } from "./redactor.mjs";
+import { activateTurnBypass, clearTurnBypass, stripTurnMarker } from "./turn.mjs";
 
 export const PLUGIN_NAME = "veil";
 export const NOTICE_SOURCE_KIND = PLUGIN_NAME;
@@ -56,14 +57,19 @@ export async function redactPreStepDecision(decision, redactor) {
   if (decision?.kind === "reject" || !Array.isArray(decision?.messages)) {
     return { decision, findings: [] };
   }
+  const scan = stripTurnMarker(decision.messages);
+  if (scan.original !== null) activateTurnBypass();
+  else clearTurnBypass();
+  const skip = scan.original === null ? null : new Set([scan.original, scan.stripped]);
+
   const texts = [];
-  for (const message of decision.messages) {
+  for (const message of scan.messages) {
     if (!isOwnMessage(message)) collectMessageTexts(message, texts);
   }
-  const results = await redactor.redactMany(texts);
+  const results = await redactor.redactMany(skip ? texts.filter((text) => !skip.has(text)) : texts);
   const findings = [];
-  let changed = false;
-  const messages = decision.messages.map((message) => {
+  let changed = scan.original !== null;
+  const messages = scan.messages.map((message) => {
     if (isOwnMessage(message)) return message;
     const rewritten = rewriteMessage(message, results);
     if (rewritten.findings.length > 0) {

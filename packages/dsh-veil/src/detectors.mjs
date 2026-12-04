@@ -81,6 +81,7 @@ export const TYPE_PRIORITIES = Object.freeze({
   PRIVATE_KEY: 0,
   JWT: 1,
   CREDENTIAL: 2,
+  WALLET: 2,
   PASSWORD: 3,
   SECRET: 3,
   EMAIL: 4,
@@ -123,6 +124,28 @@ const API_KEY_PATTERNS = [
 
 const PRIVATE_KEY_RE =
   /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g;
+
+// Public wallet addresses: fixed prefixes, exact lengths, conservative alphabets.
+// Bare Solana addresses are intentionally excluded (32-44 char base58 is too ambiguous).
+const WALLET_PATTERNS = [
+  /(?<![0-9A-Za-z])0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/g,
+  /(?<![1-9A-HJ-NP-Za-km-z])[13][1-9A-HJ-NP-Za-km-z]{25,34}(?![1-9A-HJ-NP-Za-km-z])/g,
+  /(?<![a-z0-9])bc1[02-9ac-hj-np-z]{25,87}(?![a-z0-9])/g,
+  /(?<![1-9A-HJ-NP-Za-km-z])T[1-9A-HJ-NP-Za-km-z]{33}(?![1-9A-HJ-NP-Za-km-z])/g,
+  /(?<![1-9A-HJ-NP-Za-z])r[1-9A-HJ-NP-Za-z]{24,34}(?![1-9A-HJ-NP-Za-z])/g,
+  /(?<![1-9A-HJ-NP-Za-km-z])[LM][1-9A-HJ-NP-Za-km-z]{26,33}(?![1-9A-HJ-NP-Za-km-z])/g,
+  /(?<![a-z0-9])ltc1[02-9ac-hj-np-z]{25,87}(?![a-z0-9])/g,
+  /(?<![1-9A-HJ-NP-Za-km-z])D[1-9A-HJ-NP-Za-km-z]{33}(?![1-9A-HJ-NP-Za-km-z])/g,
+  /(?<![1-9A-HJ-NP-Za-km-z])[48][0-9AB][1-9A-HJ-NP-Za-km-z]{93}(?![1-9A-HJ-NP-Za-km-z])/g,
+  /(?<![0-9A-Za-z_-])(?:EQ|UQ|Ef|Uf)[0-9A-Za-z_-]{46}(?![0-9A-Za-z_-])/g,
+  /(?<![a-z0-9])addr1[02-9ac-hj-np-z]{20,100}(?![a-z0-9])/g,
+  /(?<![A-Z2-7])G[A-Z2-7]{55}(?![A-Z2-7])/g,
+  /(?<![a-z0-9])(?:cosmos|osmo|juno|sei|evmos|kava|akash|axelar|noble|dydx|celestia|stars|regen|stargaze|persistence|crypto)1[02-9ac-hj-np-z]{38,58}(?![a-z0-9])/g,
+  /(?<![a-z0-9._-])[a-z0-9._-]{2,64}\.near(?![a-z0-9._-])/g,
+];
+
+const SOLANA_WALLET_RE =
+  /\b(?:sol|solana|wallet|address)\b\s*[:=]\s*["']?([1-9A-HJ-NP-Za-km-z]{32,44})(?![1-9A-HJ-NP-Za-km-z])/gi;
 const JWT_RE =
   /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}(?![A-Za-z0-9_-])/g;
 const BEARER_RE = /(?<![A-Za-z0-9_])Bearer\s+([A-Za-z0-9\-._~+/]{16,}={0,2})/gi;
@@ -460,6 +483,12 @@ export function findPii(text, options = {}) {
   collect(PHONE_CN_RE, "PHONE", validatePhone);
   collect(PHONE_INTL_RE, "PHONE", validatePhone);
   collect(DOMAIN_RE, "DOMAIN", (value) => looksLikeDomain(value, tlds));
+  for (const pattern of WALLET_PATTERNS) collect(pattern, "WALLET");
+  for (const match of text.matchAll(SOLANA_WALLET_RE)) {
+    const value = match[1];
+    const start = (match.index ?? 0) + match[0].indexOf(value);
+    add("WALLET", start, start + value.length, value);
+  }
 
   for (const match of text.matchAll(ENV_SECRET_RE)) {
     const key = match[1];

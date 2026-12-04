@@ -11,7 +11,7 @@
 
 import z from "@deepseek-ai/schemastery";
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
-import { isBypassed } from "./bypass.mjs";
+import { isTurnBypassed } from "./turn.mjs";
 import { loadConfig } from "./config.mjs";
 import { Redactor } from "./redactor.mjs";
 import {
@@ -85,9 +85,6 @@ export function apply(ctx, config = {}) {
     log("[veil] disabled");
     return;
   }
-  if (isBypassed()) {
-    ctx.logger?.warn?.("[veil] bypass is active: messages are sent unredacted");
-  }
 
   const redactor = new Redactor({ config: settings, logger: ctx.logger });
   if (settings.judge?.enabled !== false && !settings.judge?.model) {
@@ -101,7 +98,6 @@ export function apply(ctx, config = {}) {
     ctx.on(
       "system-prompt/assemble",
       async (_assembly, _context, next) => {
-        if (isBypassed()) return next();
         const assembled = await next();
         const { assembly, findings } = await redactAssembly(assembled, redactor);
         if (findings.length > 0) log("[veil] system prompt: %d item(s)", findings.length);
@@ -115,7 +111,7 @@ export function apply(ctx, config = {}) {
     ctx.on(
       "tools/post-execute",
       async (exec, toolResult, next) => {
-        if (isBypassed()) return next();
+        if (isTurnBypassed()) return next();
         const decision = await next();
         const { decision: rewritten, findings } = await redactPostExecuteDecision(
           decision,
@@ -132,7 +128,6 @@ export function apply(ctx, config = {}) {
   ctx.on(
     "agent/pre-step",
     async ({ signal, step }, next) => {
-      if (isBypassed()) return next();
       const original = await next();
       const { decision, findings } = await redactPreStepDecision(original, redactor);
       if (findings.length === 0) return decision;

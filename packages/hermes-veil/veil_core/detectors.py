@@ -7,6 +7,7 @@ TYPE_PRIORITIES = {
     "PRIVATE_KEY": 0,
     "JWT": 1,
     "CREDENTIAL": 2,
+    "WALLET": 2,
     "PASSWORD": 3,
     "SECRET": 3,
     "EMAIL": 4,
@@ -139,6 +140,36 @@ PHONE_CN_RE = re.compile(r"(?<![0-9])1[3-9]\d{9}(?![0-9])")
 PHONE_INTL_RE = re.compile(r"(?<![A-Za-z0-9_.])\+?\(?\d[\d\s().-]{5,}\d(?![A-Za-z0-9_.])")
 DOMAIN_RE = re.compile(
     r"(?<![A-Za-z0-9_.-])(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,24}(?![A-Za-z0-9_-])"
+)
+
+# Public wallet addresses. These are intentionally conservative: fixed prefixes,
+# exact lengths, base58/base32 alphabets, and no bare Solana addresses (a 32-44
+# char base58 string is indistinguishable from an arbitrary ID without a label).
+WALLET_PATTERNS = [
+    ("EVM", re.compile(r"(?<![0-9A-Za-z])0x[0-9a-fA-F]{40}(?![0-9a-fA-F])")),
+    ("BTC", re.compile(r"(?<![1-9A-HJ-NP-Za-km-z])[13][1-9A-HJ-NP-Za-km-z]{25,34}(?![1-9A-HJ-NP-Za-km-z])")),
+    ("BTC", re.compile(r"(?<![a-z0-9])bc1[02-9ac-hj-np-z]{25,87}(?![a-z0-9])")),
+    ("TRON", re.compile(r"(?<![1-9A-HJ-NP-Za-km-z])T[1-9A-HJ-NP-Za-km-z]{33}(?![1-9A-HJ-NP-Za-km-z])")),
+    ("XRP", re.compile(r"(?<![1-9A-HJ-NP-Za-z])r[1-9A-HJ-NP-Za-z]{24,34}(?![1-9A-HJ-NP-Za-z])")),
+    ("LTC", re.compile(r"(?<![1-9A-HJ-NP-Za-km-z])[LM][1-9A-HJ-NP-Za-km-z]{26,33}(?![1-9A-HJ-NP-Za-km-z])")),
+    ("LTC", re.compile(r"(?<![a-z0-9])ltc1[02-9ac-hj-np-z]{25,87}(?![a-z0-9])")),
+    ("DOGE", re.compile(r"(?<![1-9A-HJ-NP-Za-km-z])D[1-9A-HJ-NP-Za-km-z]{33}(?![1-9A-HJ-NP-Za-km-z])")),
+    ("XMR", re.compile(r"(?<![1-9A-HJ-NP-Za-km-z])[48][0-9AB][1-9A-HJ-NP-Za-km-z]{93}(?![1-9A-HJ-NP-Za-km-z])")),
+    ("TON", re.compile(r"(?<![0-9A-Za-z_-])(?:EQ|UQ|Ef|Uf)[0-9A-Za-z_-]{46}(?![0-9A-Za-z_-])")),
+    ("ADA", re.compile(r"(?<![a-z0-9])addr1[02-9ac-hj-np-z]{20,100}(?![a-z0-9])")),
+    ("XLM", re.compile(r"(?<![A-Z2-7])G[A-Z2-7]{55}(?![A-Z2-7])")),
+    (
+        "ATOM",
+        re.compile(
+            r"(?<![a-z0-9])(?:cosmos|osmo|juno|sei|evmos|kava|akash|axelar|noble|dydx|celestia|stars|regen|stargaze|persistence|crypto)1[02-9ac-hj-np-z]{38,58}(?![a-z0-9])"
+        ),
+    ),
+    ("NEAR", re.compile(r"(?<![a-z0-9._-])[a-z0-9._-]{2,64}\.near(?![a-z0-9._-])")),
+]
+
+# Solana addresses are only matched when a label makes the intent explicit.
+SOLANA_WALLET_RE = re.compile(
+    r"(?i)\b(?:sol|solana|wallet|address)\b\s*[:=]\s*[\"']?([1-9A-HJ-NP-Za-km-z]{32,44})(?![1-9A-HJ-NP-Za-km-z])"
 )
 
 KV_RULES = [
@@ -463,6 +494,11 @@ def find_pii(text, options=None):
     collect(PHONE_CN_RE, "PHONE", validate_phone)
     collect(PHONE_INTL_RE, "PHONE", validate_phone)
     collect(DOMAIN_RE, "DOMAIN", lambda value: looks_like_domain(value, tlds))
+    for _kind, pattern in WALLET_PATTERNS:
+        collect(pattern, "WALLET")
+    for match in SOLANA_WALLET_RE.finditer(text):
+        value = match.group(1)
+        add("WALLET", match.start(1), match.start(1) + len(value), value)
 
     for match in ENV_SECRET_RE.finditer(text):
         key = match.group(1)

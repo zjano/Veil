@@ -10,6 +10,8 @@
  * session hook remains the guarantee because it runs before every dispatch.
  */
 
+import { activateTurnBypass, clearTurnBypass, stripTurnMarker } from "./turn.mjs";
+
 /** @param {unknown} value @param {string[]} out */
 function collectDeepStrings(value, out) {
   if (typeof value === "string") {
@@ -159,13 +161,22 @@ function rewriteMessage(message, results) {
  */
 export async function redactSessionEvent(event, redactor) {
   if (!event || typeof event !== "object") return [];
+  const scan = stripTurnMarker(event.messages);
+  if (scan.original !== null) activateTurnBypass();
+  else if (scan.sawUserText) clearTurnBypass();
+  const skip = scan.original === null ? null : new Set([scan.original, scan.stripped]);
+
   const texts = [];
   collectSystemTexts(event.system, texts);
-  if (Array.isArray(event.messages)) {
-    for (const message of event.messages) collectMessageTexts(message, texts);
+  if (Array.isArray(scan.messages)) {
+    for (const message of scan.messages) collectMessageTexts(message, texts);
   }
-  if (texts.length === 0) return [];
-  const results = await redactor.redactMany(texts);
+  const filtered = skip ? texts.filter((text) => !skip.has(text)) : texts;
+  if (filtered.length === 0) {
+    if (Array.isArray(scan.messages) && scan.messages !== event.messages) event.messages = scan.messages;
+    return [];
+  }
+  const results = await redactor.redactMany(filtered);
 
   const findings = [];
   if (Array.isArray(event.system)) {
@@ -184,9 +195,9 @@ export async function redactSessionEvent(event, redactor) {
     if (changed) event.system = system;
   }
 
-  if (Array.isArray(event.messages)) {
-    let changed = false;
-    const messages = event.messages.map((message) => {
+  if (Array.isArray(scan.messages)) {
+    let changed = scan.original !== null;
+    const messages = scan.messages.map((message) => {
       const rewritten = rewriteMessage(message, results);
       if (rewritten.findings.length > 0) {
         changed = true;
