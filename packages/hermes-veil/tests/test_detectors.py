@@ -48,6 +48,29 @@ class DetectorTests(unittest.TestCase):
         self.assertEqual(found("2026/12/03 18:24 发布"), [])
         self.assertEqual(found("2026.12.03 18:24 发布"), [])
 
+    def test_cloud_access_keys(self):
+        ak = "LTAI5tAbCdEfGhIjKlMn"
+        sk = "Xk9mQ2pR7sT4vW8yZ1bN6cL3dF5gH0jK"
+        secret_id = "AKID" + "z8krbsJ5yKBZQpn74WFkmLPx3EXAMPLE"
+        cases = [
+            (f'ak = "{ak}"', "API_KEY", ak),
+            (f'sk = "{sk}"', "SECRET", sk),
+            (f'accessKeyId = "{ak}"', "API_KEY", ak),
+            (f'accessKeySecret = "{sk}"', "SECRET", sk),
+            (f'accessKey = "{sk}"', "SECRET", sk),
+            (f'access_key_id = "{ak}"', "API_KEY", ak),
+            (f'access_key_secret = "{sk}"', "SECRET", sk),
+            (f'secretKey = "{sk}"', "SECRET", sk),
+            (f'secret_key = "{sk}"', "SECRET", sk),
+            ('SecretId = "' + secret_id + '"', "API_KEY", secret_id),
+            (f'SecretKey = "{sk}"', "SECRET", sk),
+            (f'"sk": "{sk}"', "SECRET", sk),
+            ("AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE", "API_KEY", "AKIAIOSFODNN7EXAMPLE"),
+            ("AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "SECRET", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"),
+        ]
+        for text, kind, value in cases:
+            self.assertEqual(found(text), [(kind, value)], text)
+
     def test_key_values(self):
         self.assertEqual(found('password = "P@ssw0rd!"'), [("PASSWORD", "P@ssw0rd!")])
         self.assertEqual(found("密码 P@ssw0rd!"), [("PASSWORD", "P@ssw0rd!")])

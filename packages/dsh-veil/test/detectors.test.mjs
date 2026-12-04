@@ -52,6 +52,31 @@ test("redacts phone numbers", () => {
   assert.deepEqual(found("2026.12.03 18:24 发布"), []);
 });
 
+test("redacts cloud AK/SK key names and values", () => {
+  const ak = "LTAI5tAbCdEfGhIjKlMn";
+  const sk = "Xk9mQ2pR7sT4vW8yZ1bN6cL3dF5gH0jK";
+  const secretId = "AKID" + "z8krbsJ5yKBZQpn74WFkmLPx3EXAMPLE";
+  const cases = [
+    [`ak = "${ak}"`, "API_KEY", ak],
+    [`sk = "${sk}"`, "SECRET", sk],
+    [`accessKeyId = "${ak}"`, "API_KEY", ak],
+    [`accessKeySecret = "${sk}"`, "SECRET", sk],
+    [`accessKey = "${sk}"`, "SECRET", sk],
+    [`access_key_id = "${ak}"`, "API_KEY", ak],
+    [`access_key_secret = "${sk}"`, "SECRET", sk],
+    [`secretKey = "${sk}"`, "SECRET", sk],
+    [`secret_key = "${sk}"`, "SECRET", sk],
+    [`SecretId = "${secretId}"`, "API_KEY", secretId],
+    [`SecretKey = "${sk}"`, "SECRET", sk],
+    [`"sk": "${sk}"`, "SECRET", sk],
+    ["AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE", "API_KEY", "AKIAIOSFODNN7EXAMPLE"],
+    ["AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "SECRET", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"],
+  ];
+  for (const [text, type, value] of cases) {
+    assert.deepEqual(found(text), [[type, value]], text);
+  }
+});
+
 test("redacts passwords, secrets, usernames, names and addresses", () => {
   assert.deepEqual(found('password = "P@ssw0rd!"'), [["PASSWORD", "P@ssw0rd!"]]);
   assert.deepEqual(found("DB_PASSWORD=abc123"), [["PASSWORD", "abc123"]]);
