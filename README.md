@@ -39,7 +39,8 @@ Veil/
 ├── config.example.json          # 共享配置模板
 ├── scripts/
 │   ├── install.py               # 一键安装到 dsh / Hermes / OpenCode
-│   ├── check.py                 # 不上 Agent，直接试脱敏效果
+│   ├── check.py                 # 不上 Agent，直接试脱敏效果（JSON）
+│   ├── redact.py                # 单条文本快速验证（纯文本输出）
 │   ├── veilfile.py              # 离线脱敏文本文件
 │   ├── veil_demo.py             # 批量测试并生成 TEST_RESULTS.md
 ├── TEST_RESULTS.md              # 批量测试结果表
@@ -152,6 +153,15 @@ python scripts/install.py opencode
 - `!!!` 会在发送前剥掉，模型看不到它；
 - 只认用户文本消息，工具结果里出现 `!!!` 不会生效（防止恶意文件/网页借机绕过）；
 - 下一条不带 `!!!` 的消息自动恢复脱敏。
+
+## 快速验证（单条文本）
+
+```powershell
+python scripts/redact.py "手机 13800138000，服务器 10.1.2.3"
+# 手机 [[PHONE_...]]，服务器 [[IPV4_...]]
+```
+
+只输出脱敏后的文本，不输出 JSON；不带参数时从 stdin 读；`--no-judge` 只跑规则层；开头 `!!!` 会剥掉并原样输出。
 
 ## 验证
 
