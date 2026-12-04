@@ -25,6 +25,7 @@ test("redacts IPv4 and IPv6", () => {
 
 test("redacts domains but not file names or packages", () => {
   assert.deepEqual(found("访问 https://api.corp.example.com/v1"), [["DOMAIN", "api.corp.example.com"]]);
+  assert.deepEqual(found("访问 https://yyy.aaa.wang/path"), [["DOMAIN", "yyy.aaa.wang"]]);
   assert.deepEqual(found("打开 README.md、node.js、script.py、package.json"), []);
   assert.equal(looksLikeDomain("corp.internal", COMMON_TLDS), true);
   assert.equal(looksLikeDomain("script.py", COMMON_TLDS), false);

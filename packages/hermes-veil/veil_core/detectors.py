@@ -63,7 +63,7 @@ COMMON_TLDS = set(
     state country continent planet earth universe galaxy star sun moon sky weather climate blue red black
     white gold silver diamond platinum luxury premium elite expert master guru ninja rockstar hero
     champion winner first prime max ultra mega super hyper turbo power force core central hub spot point
-    place area room local internal lan home test""".split()
+    place area room local internal lan home test wang ren xin ltd icu cyou buzz monster quest rest ink""".split()
 )
 
 DENY_2LETTER = set(

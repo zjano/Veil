@@ -25,6 +25,7 @@ class DetectorTests(unittest.TestCase):
 
     def test_domains_and_files(self):
         self.assertEqual(found("访问 https://api.corp.example.com/v1"), [("DOMAIN", "api.corp.example.com")])
+        self.assertEqual(found("访问 https://yyy.aaa.wang/path"), [("DOMAIN", "yyy.aaa.wang")])
         self.assertEqual(found("打开 README.md、node.js、script.py、package.json"), [])
         self.assertTrue(looks_like_domain("corp.internal", COMMON_TLDS))
         self.assertFalse(looks_like_domain("script.py", COMMON_TLDS))
